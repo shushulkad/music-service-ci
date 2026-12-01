@@ -18,6 +18,7 @@
         <junit.jupiter.version>5.10.2</junit.jupiter.version>
         <slf4j.version>2.0.18</slf4j.version>
         <logback.version>1.6.6</logback.version>
+        <micrometer.version>1.14.13</micrometer.version>
     </properties>
 
     <dependencies>
@@ -32,6 +33,19 @@
             <version>${logback.version}</version>
             <scope>runtime</scope>
         </dependency>
+        <!-- Micrometer: создание и управление метриками -->
+    <dependency>
+    <groupId>io.micrometer</groupId>
+    <artifactId>micrometer-core</artifactId>
+    <version>${micrometer.version}</version>
+</dependency>
+
+<!-- Prometheus: экспорт метрик в формате Prometheus -->
+<dependency>
+    <groupId>io.micrometer</groupId>
+    <artifactId>micrometer-registry-prometheus</artifactId>
+    <version>${micrometer.version}</version>
+</dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
