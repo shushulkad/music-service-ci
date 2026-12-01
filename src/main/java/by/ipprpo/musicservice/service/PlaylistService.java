@@ -65,13 +65,13 @@ public class PlaylistService {
         try {
             Playlist playlist = repository.findById(playlistId);
             if (playlist == null) {
-                LOGGER.error("Не удалось добавить трек {}: плейлист {} не найден", track.getId(), playlistId);
+                LOGGER.error("Failed to add track {}: playlist {} not found", track.getId(), playlistId);
                 throw new IllegalArgumentException("Ошибка: Плейлист с ID " + playlistId + " не найден!");
             }
 
             for (Track existing : playlist.getTracks()) {
                 if (existing.equals(track)) {
-                    LOGGER.warn("Трек «{}» уже есть в плейлисте {}", track.getTitle(), playlistId);
+                    LOGGER.warn("Track '{}' is already in playlist {}", track.getTitle(), playlistId);
                     throw new IllegalArgumentException(
                             "Композиция '" + track.getTitle()
                             + "' исполнителя '" + track.getArtist() + "' уже есть в плейлисте!"
@@ -84,10 +84,10 @@ public class PlaylistService {
             operationsSuccessTotal.increment();
 
             int trackCount = playlist.getTracks().size();
-            LOGGER.info("Трек «{}» добавлен в плейлист {}; всего треков: {}",
+            LOGGER.info("Track '{}' added to playlist {}; total tracks: {}",
                     track.getTitle(), playlistId, trackCount);
             if (trackCount < RECOMMENDED_MIN_TRACKS) {
-                LOGGER.warn("В плейлисте {} пока {} трек(ов); рекомендуемый минимум — {}",
+                LOGGER.warn("Playlist {} has {} track(s); recommended minimum is {}",
                         playlistId, trackCount, RECOMMENDED_MIN_TRACKS);
             }
         } catch (RuntimeException ex) {
@@ -105,7 +105,7 @@ public class PlaylistService {
         try {
             Playlist playlist = repository.findById(playlistId);
             if (playlist == null) {
-                LOGGER.error("Не удалось воспроизвести трек {}: плейлист {} не найден", trackId, playlistId);
+                LOGGER.error("Failed to play track {}: playlist {} not found", trackId, playlistId);
                 trackPlaysUnavailableTotal.increment();
                 throw new IllegalArgumentException("Ошибка: Плейлист с ID " + playlistId + " не найден!");
             }
@@ -119,7 +119,7 @@ public class PlaylistService {
             }
 
             if (target == null || target.getDurationSeconds() <= 0) {
-                LOGGER.warn("Трек {} недоступен для воспроизведения в плейлисте {}", trackId, playlistId);
+                LOGGER.warn("Track {} is unavailable in playlist {}", trackId, playlistId);
                 trackPlaysUnavailableTotal.increment();
                 throw new IllegalArgumentException(
                         "Трек с ID " + trackId + " недоступен в плейлисте " + playlistId + "!"
@@ -128,7 +128,7 @@ public class PlaylistService {
 
             operationsSuccessTotal.increment();
             trackPlaysSuccessTotal.increment();
-            LOGGER.info("Воспроизведение трека: {} — {} ({} сек.)",
+            LOGGER.info("Playing track: {} - {} ({} sec)",
                     target.getArtist(), target.getTitle(), target.getDurationSeconds());
             return target;
         } catch (RuntimeException ex) {

@@ -29,7 +29,7 @@ public class Main {
     private static final int DEFAULT_PORT = 8085;
 
     public static void main(String[] args) throws IOException {
-        LOGGER.info("Музыкальный сервис: запуск приложения с мониторингом (ЛР №6)");
+        LOGGER.info("Music Service: starting application with monitoring (Lab 6)");
 
         PrometheusMeterRegistry prometheusRegistry = new PrometheusMeterRegistry(PrometheusConfig.DEFAULT);
         PlaylistRepository repository = new InMemoryPlaylistRepository();
@@ -39,7 +39,7 @@ public class Main {
 
         int port = resolvePort();
         HttpServer server = startHttpServer(port, prometheusRegistry, service);
-        LOGGER.info("HTTP-сервер метрик запущен: http://localhost:{}/metrics", port);
+        LOGGER.info("Metrics HTTP server started: http://localhost:{}/metrics", port);
 
         if (args.length > 0 && "--once".equals(args[0])) {
             server.stop(0);
@@ -64,7 +64,6 @@ public class Main {
         try {
             service.playTrack(1, 999);
         } catch (IllegalArgumentException expected) {
-            // Демонстрация попытки воспроизвести недоступный трек.
         }
     }
 
@@ -143,7 +142,7 @@ public class Main {
         }));
 
         Thread consoleThread = new Thread(() -> {
-            LOGGER.info("Доступные команды в консоли: play | error | add | exit");
+            LOGGER.info("Console commands: play | error | add | exit");
             try (Scanner scanner = new Scanner(System.in, StandardCharsets.UTF_8)) {
                 int customId = 100;
                 while (scanner.hasNextLine()) {
@@ -175,7 +174,7 @@ public class Main {
             Thread.currentThread().interrupt();
         }
         server.stop(0);
-        LOGGER.info("Приложение остановлено.");
+        LOGGER.info("Application stopped.");
     }
 
     private static void sendResponse(HttpExchange exchange, int status, String contentType, String body)
