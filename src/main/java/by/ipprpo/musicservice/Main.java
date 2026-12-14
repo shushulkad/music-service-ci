@@ -1,5 +1,6 @@
 package by.ipprpo.musicservice;
 
+import by.ipprpo.musicservice.config.ApplicationConfig;
 import by.ipprpo.musicservice.model.Playlist;
 import by.ipprpo.musicservice.model.Track;
 import by.ipprpo.musicservice.model.User;
@@ -29,41 +30,87 @@ public class Main {
     private static final int DEFAULT_PORT = 8085;
 
     public static void main(String[] args) throws IOException {
-        LOGGER.info("Music Service: starting application with monitoring (Lab 6)");
+        LOGGER.info("Music Service: starting application (Lab 7 - Configuration Management)");
+
+        ApplicationConfig config;
+        try {
+            config = ApplicationConfig.load();
+        } catch (RuntimeException ex) {
+            LOGGER.error("Application startup aborted due to configuration error: {}", ex.getMessage());
+            System.err.println("[CONFIG ERROR] " + ex.getMessage());
+            System.exit(1);
+            return;
+        }
 
         PrometheusMeterRegistry prometheusRegistry = new PrometheusMeterRegistry(PrometheusConfig.DEFAULT);
         PlaylistRepository repository = new InMemoryPlaylistRepository();
-        PlaylistService service = new PlaylistService(repository, prometheusRegistry);
+        PlaylistService service = new PlaylistService(repository, prometheusRegistry, config);
 
-        initDemoData(repository, service);
-
-        int port = resolvePort();
-        HttpServer server = startHttpServer(port, prometheusRegistry, service);
-        LOGGER.info("Metrics HTTP server started: http://localhost:{}/metrics", port);
+        runDemoScenario(repository, service, config);
 
         if (args.length > 0 && "--once".equals(args[0])) {
-            server.stop(0);
+            int trackCount = service.getPlaylist(1).getTracks().size();
+            int demoSec = service.getDemoListenedSeconds();
+            LOGGER.info(
+                    "[SMOKE OK] env={}, tracksInPlaylist={}/{}, demoListenedSeconds={}/{}",
+                    config.getEnvironment(),
+                    trackCount,
+                    config.getMaxTracksPerPlaylist(),
+                    demoSec,
+                    config.getDemoMaxListeningSeconds()
+            );
             return;
         }
+
+        int port = resolvePort();
+        HttpServer server = startHttpServer(port, prometheusRegistry, service, config);
+        LOGGER.info("HTTP server started: http://localhost:{}/ (metrics: /metrics, config: /config)", port);
 
         runInteractiveLoop(server, service);
     }
 
-    private static void initDemoData(PlaylistRepository repository, PlaylistService service) {
+    private static void runDemoScenario(
+            PlaylistRepository repository,
+            PlaylistService service,
+            ApplicationConfig config) {
         User user = new User(1, "Дарья");
         Playlist playlist = new Playlist(1, "Любимые хиты", user);
         repository.save(playlist);
 
-        Track track1 = new Track(1, "Yesterday", "The Beatles", 125);
-        Track track2 = new Track(2, "Bohemian Rhapsody", "Queen", 354);
+        Track[] candidates = {
+                new Track(1, "Yesterday", "The Beatles", 125),
+                new Track(2, "Bohemian Rhapsody", "Queen", 354),
+                new Track(3, "Smells Like Teen Spirit", "Nirvana", 301),
+                new Track(4, "Numb", "Linkin Park", 185)
+        };
 
-        service.addTrackToPlaylist(1, track1);
-        service.addTrackToPlaylist(1, track2);
-        service.playTrack(1, 1);
+        LOGGER.info("=== Demo Scenario [env={}, maxTracks={}, demoLimit={} min ({} sec)] ===",
+                config.getEnvironment(),
+                config.getMaxTracksPerPlaylist(),
+                config.getDemoMaxListeningMinutes(),
+                config.getDemoMaxListeningSeconds());
 
-        try {
-            service.playTrack(1, 999);
-        } catch (IllegalArgumentException expected) {
+        for (Track track : candidates) {
+            try {
+                service.addTrackToPlaylist(1, track);
+            } catch (IllegalArgumentException ex) {
+                LOGGER.warn("Track '{}' rejected by playlist limit: {}", track.getTitle(), ex.getMessage());
+            }
+        }
+
+        for (Track track : service.getPlaylist(1).getTracks()) {
+            try {
+                service.playTrackInDemo(1, track.getId());
+            } catch (IllegalStateException ex) {
+                LOGGER.warn("Demo playback stopped at track '{}': {}", track.getTitle(), ex.getMessage());
+                break;
+            }
+        }
+
+        if (config.hasAccountSecret()) {
+            service.updateUserAccountSettings(user, "Дарья (Pro)", "HIGH", config.getAccountSecretToken());
+        } else {
+            LOGGER.info("Account secret not set; skipping protected account settings update");
         }
     }
 
@@ -82,13 +129,24 @@ public class Main {
     private static HttpServer startHttpServer(
             int port,
             PrometheusMeterRegistry registry,
-            PlaylistService service) throws IOException {
+            PlaylistService service,
+            ApplicationConfig config) throws IOException {
         HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);
         AtomicInteger nextTrackId = new AtomicInteger(10);
 
         server.createContext("/metrics", exchange -> {
             String response = registry.scrape();
             sendResponse(exchange, 200, "text/plain; version=0.0.4; charset=utf-8", response);
+        });
+
+        server.createContext("/config", exchange -> {
+            String body = "Environment: " + config.getEnvironment() + "\n"
+                    + "App Name: " + config.getAppName() + "\n"
+                    + "Logging Level: " + config.getLoggingLevel() + "\n"
+                    + "Max Tracks Per Playlist: " + config.getMaxTracksPerPlaylist() + "\n"
+                    + "Demo Max Listening Minutes: " + config.getDemoMaxListeningMinutes() + "\n"
+                    + "Secret Configured: " + config.hasAccountSecret() + "\n";
+            sendResponse(exchange, 200, "text/plain; charset=utf-8", body);
         });
 
         server.createContext("/play", exchange -> {
@@ -121,11 +179,11 @@ public class Main {
         });
 
         server.createContext("/", exchange -> {
-            String body = "Music Service Monitoring (Lab 6)\n"
+            String body = "Music Service (Lab 7 - env=" + config.getEnvironment() + ")\n"
                     + "Endpoints:\n"
+                    + "  GET /config\n"
                     + "  GET /metrics\n"
                     + "  GET /play?playlistId=1&trackId=1\n"
-                    + "  GET /play?playlistId=1&trackId=999  (unavailable track error)\n"
                     + "  GET /add?playlistId=1&title=Song&artist=Band\n";
             sendResponse(exchange, 200, "text/plain; charset=utf-8", body);
         });
@@ -160,7 +218,11 @@ public class Main {
                         }
                     } else if ("add".equals(cmd)) {
                         int id = customId++;
-                        service.addTrackToPlaylist(1, new Track(id, "Song " + id, "Band", 200));
+                        try {
+                            service.addTrackToPlaylist(1, new Track(id, "Song " + id, "Band", 200));
+                        } catch (IllegalArgumentException ignored) {
+                            // Ошибка лимита уже залогирована.
+                        }
                     }
                 }
             }
