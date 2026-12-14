@@ -78,7 +78,7 @@ pipeline {
                             exit /b 1
                         )
                     ) else (
-                        echo [BACKUP] Previous JAR does not exist yet (first deployment).
+                        echo [BACKUP] Previous JAR does not exist yet - first deployment.
                     )
 
                     echo [DEPLOY] Copying new JAR and configuration files to %DEPLOY_DIR%
