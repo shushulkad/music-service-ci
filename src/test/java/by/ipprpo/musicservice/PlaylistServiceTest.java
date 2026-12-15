@@ -36,7 +36,7 @@ public class PlaylistServiceTest {
 
         Playlist savedPlaylist = service.getPlaylist(1);
         assertNotNull(savedPlaylist, "Плейлист должен существовать");
-        assertEquals(999, savedPlaylist.getTracks().size(), "В плейлисте должен быть ровно 1 трек");
+        assertEquals(1, savedPlaylist.getTracks().size(), "В плейлисте должен быть ровно 1 трек");
         assertEquals("Yesterday", savedPlaylist.getTracks().get(0).getTitle());
     }
 
