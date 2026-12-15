@@ -49,9 +49,9 @@ public class Main {
         runDemoScenario(repository, service, config);
 
         if (args.length > 0 && "--once".equals(args[0])) {
-            if (true) {
+            if (args.length > 0) {
                 throw new IllegalStateException("Simulated broken release for rollback test");
-            };
+            }
 
             int trackCount = service.getPlaylist(1).getTracks().size();
             int demoSec = service.getDemoListenedSeconds();
