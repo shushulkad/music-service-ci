@@ -6,6 +6,8 @@ import by.ipprpo.musicservice.model.Track;
 import by.ipprpo.musicservice.model.User;
 import by.ipprpo.musicservice.repository.InMemoryPlaylistRepository;
 import by.ipprpo.musicservice.repository.PlaylistRepository;
+import by.ipprpo.musicservice.service.DefaultTrackInfoProvider;
+import by.ipprpo.musicservice.service.FailingTrackInfoProvider;
 import by.ipprpo.musicservice.service.PlaylistService;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -30,7 +32,7 @@ public class Main {
     private static final int DEFAULT_PORT = 8085;
 
     public static void main(String[] args) throws IOException {
-        LOGGER.info("Music Service: starting application (Lab 7 - Configuration Management)");
+        LOGGER.info("Music Service: starting application (Lab 9 - Reliability & Fault Handling)");
 
         ApplicationConfig config;
         try {
@@ -44,15 +46,14 @@ public class Main {
 
         PrometheusMeterRegistry prometheusRegistry = new PrometheusMeterRegistry(PrometheusConfig.DEFAULT);
         PlaylistRepository repository = new InMemoryPlaylistRepository();
-        PlaylistService service = new PlaylistService(repository, prometheusRegistry, config);
+        PlaylistService service = new PlaylistService(
+                repository, prometheusRegistry, config, new DefaultTrackInfoProvider()
+        );
 
         runDemoScenario(repository, service, config);
+        simulateControlledFailures(repository, prometheusRegistry, config);
 
         if (args.length > 0 && "--once".equals(args[0])) {
-            if (args.length > 0) {
-                throw new IllegalStateException("Simulated broken release for rollback test");
-            }
-
             int trackCount = service.getPlaylist(1).getTracks().size();
             int demoSec = service.getDemoListenedSeconds();
             LOGGER.info(
@@ -67,10 +68,10 @@ public class Main {
         }
 
         int port = resolvePort();
-        HttpServer server = startHttpServer(port, prometheusRegistry, service, config);
+        HttpServer server = startHttpServer(port, prometheusRegistry, service, config, repository);
         LOGGER.info("HTTP server started: http://localhost:{}/ (metrics: /metrics, config: /config)", port);
 
-        runInteractiveLoop(server, service);
+        runInteractiveLoop(server, service, repository, prometheusRegistry, config);
     }
 
     private static void runDemoScenario(
@@ -118,6 +119,20 @@ public class Main {
         }
     }
 
+    private static void simulateControlledFailures(
+            PlaylistRepository repository,
+            PrometheusMeterRegistry registry,
+            ApplicationConfig config) {
+        PlaylistService failingProviderService = new PlaylistService(
+                repository, registry, config, new FailingTrackInfoProvider()
+        );
+        try {
+            failingProviderService.getTrackDetails(1, 1);
+        } catch (IllegalStateException expected) {
+            LOGGER.info("Controlled failure simulation handled: {}", expected.getMessage());
+        }
+    }
+
     private static int resolvePort() {
         String envPort = System.getenv("METRICS_PORT");
         if (envPort != null && !envPort.isBlank()) {
@@ -134,7 +149,8 @@ public class Main {
             int port,
             PrometheusMeterRegistry registry,
             PlaylistService service,
-            ApplicationConfig config) throws IOException {
+            ApplicationConfig config,
+            PlaylistRepository repository) throws IOException {
         HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);
         AtomicInteger nextTrackId = new AtomicInteger(10);
 
@@ -182,13 +198,22 @@ public class Main {
             }
         });
 
+        server.createContext("/simulate-failure", exchange -> {
+            simulateControlledFailures(repository, registry, config);
+            sendResponse(exchange, 200, "text/plain; charset=utf-8",
+                    "Simulated TrackInfoProvider failure recorded in logs and metrics.\n");
+        });
+
         server.createContext("/", exchange -> {
-            String body = "Music Service (Lab 7 - env=" + config.getEnvironment() + ")\n"
+            String body = "Music Service (Lab 9 - Reliability & Fault Handling, env="
+                    + config.getEnvironment() + ")\n"
                     + "Endpoints:\n"
                     + "  GET /config\n"
                     + "  GET /metrics\n"
                     + "  GET /play?playlistId=1&trackId=1\n"
-                    + "  GET /add?playlistId=1&title=Song&artist=Band\n";
+                    + "  GET /play?playlistId=1&trackId=999  (unavailable track error)\n"
+                    + "  GET /add?playlistId=1&title=Song&artist=Band&duration=180\n"
+                    + "  GET /simulate-failure\n";
             sendResponse(exchange, 200, "text/plain; charset=utf-8", body);
         });
 
@@ -196,7 +221,12 @@ public class Main {
         return server;
     }
 
-    private static void runInteractiveLoop(HttpServer server, PlaylistService service) {
+    private static void runInteractiveLoop(
+            HttpServer server,
+            PlaylistService service,
+            PlaylistRepository repository,
+            PrometheusMeterRegistry registry,
+            ApplicationConfig config) {
         CountDownLatch shutdownLatch = new CountDownLatch(1);
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             server.stop(0);
@@ -204,7 +234,7 @@ public class Main {
         }));
 
         Thread consoleThread = new Thread(() -> {
-            LOGGER.info("Console commands: play | error | add | exit");
+            LOGGER.info("Console commands: play | error | fail | add | exit");
             try (Scanner scanner = new Scanner(System.in, StandardCharsets.UTF_8)) {
                 int customId = 100;
                 while (scanner.hasNextLine()) {
@@ -220,6 +250,8 @@ public class Main {
                         } catch (IllegalArgumentException ignored) {
                             // Ошибка уже залогирована и учтена в метриках.
                         }
+                    } else if ("fail".equals(cmd)) {
+                        simulateControlledFailures(repository, registry, config);
                     } else if ("add".equals(cmd)) {
                         int id = customId++;
                         try {

@@ -9,7 +9,7 @@
     <packaging>jar</packaging>
 
     <name>music-service</name>
-    <description>Лабораторная работа №8. Автоматизированное развертывание в Jenkins. Вариант 11: Музыкальный сервис</description>
+    <description>Лабораторная работа №9. Тестирование надежности и обработка сбоев. Вариант 11: Музыкальный сервис</description>
 
     <properties>
         <maven.compiler.release>17</maven.compiler.release>

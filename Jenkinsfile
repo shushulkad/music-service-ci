@@ -43,6 +43,13 @@ pipeline {
             }
         }
 
+        stage('Reliability Testing') {
+            steps {
+                echo 'Running reliability, boundary and failure-simulation tests...'
+                bat encoding: 'UTF-8', script: 'mvn -B -ntp test -Dtest=ReliabilityPlaylistServiceTest,ConfigurationTest,PlaylistServiceConfigTest'
+            }
+        }
+
         stage('Package') {
             steps {
                 bat 'mvn -B -ntp package -DskipTests'
