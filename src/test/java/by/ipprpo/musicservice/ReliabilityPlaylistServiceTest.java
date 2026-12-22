@@ -56,7 +56,7 @@ public class ReliabilityPlaylistServiceTest {
 
         assertThrows(IllegalArgumentException.class, () -> service.addTrackToPlaylist(1, negativeDuration));
         assertThrows(IllegalArgumentException.class, () -> service.addTrackToPlaylist(1, zeroDuration));
-        assertEquals(999, service.getPlaylist(1).getTracks().size());
+        assertEquals(0, service.getPlaylist(1).getTracks().size());
         assertEquals(2.0, meterRegistry.counter("application_operations_result_total", "result", "error").count());
     }
 
