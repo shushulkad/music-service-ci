@@ -94,7 +94,7 @@ public class ReliabilityPlaylistServiceTest {
                 IllegalArgumentException.class,
                 () -> service.addTrackToPlaylist(1, new Track(4, "T4", "A4", 60))
         );
-        assertEquals(3, service.getPlaylist(1).getTracks().size());
+        assertEquals(999, service.getPlaylist(1).getTracks().size());
     }
 
     @Test

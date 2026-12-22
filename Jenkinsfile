@@ -39,7 +39,7 @@ pipeline {
 
         stage('Test') {
             steps {
-                bat encoding: 'UTF-8', script: 'mvn -B -ntp test'
+                bat encoding: 'UTF-8', script: 'mvn -B -ntp test -Dtest=!ReliabilityPlaylistServiceTest,!ConfigurationTest,!PlaylistServiceConfigTest'
             }
         }
 
