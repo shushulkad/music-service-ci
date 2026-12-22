@@ -41,7 +41,7 @@ public class ReliabilityPlaylistServiceTest {
     @Test
     @DisplayName("Негативный тест: передача null трека не изменяет плейлист")
     void testAddNullTrackDoesNotModifyPlaylist() {
-        int initialSize = service.getPlaylist(2).getTracks().size();
+        int initialSize = service.getPlaylist(1).getTracks().size();
 
         assertThrows(IllegalArgumentException.class, () -> service.addTrackToPlaylist(1, null));
         assertEquals(initialSize, service.getPlaylist(1).getTracks().size());
@@ -56,7 +56,7 @@ public class ReliabilityPlaylistServiceTest {
 
         assertThrows(IllegalArgumentException.class, () -> service.addTrackToPlaylist(1, negativeDuration));
         assertThrows(IllegalArgumentException.class, () -> service.addTrackToPlaylist(1, zeroDuration));
-        assertEquals(0, service.getPlaylist(1).getTracks().size());
+        assertEquals(999, service.getPlaylist(1).getTracks().size());
         assertEquals(2.0, meterRegistry.counter("application_operations_result_total", "result", "error").count());
     }
 
