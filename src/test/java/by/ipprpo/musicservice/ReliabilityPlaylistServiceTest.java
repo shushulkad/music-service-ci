@@ -41,7 +41,7 @@ public class ReliabilityPlaylistServiceTest {
     @Test
     @DisplayName("Негативный тест: передача null трека не изменяет плейлист")
     void testAddNullTrackDoesNotModifyPlaylist() {
-        int initialSize = service.getPlaylist(1).getTracks().size();
+        int initialSize = service.getPlaylist(2).getTracks().size();
 
         assertThrows(IllegalArgumentException.class, () -> service.addTrackToPlaylist(1, null));
         assertEquals(initialSize, service.getPlaylist(1).getTracks().size());
